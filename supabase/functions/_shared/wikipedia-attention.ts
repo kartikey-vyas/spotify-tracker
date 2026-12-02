@@ -8,14 +8,15 @@
 // import before execution.
 // @ts-expect-error Deno-specific npm specifier.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import { ProviderPacer } from './pacing.ts';
 
 /** Wikimedia asks every client to identify itself with a contact. */
-export const WIKIMEDIA_USER_AGENT =
+const WIKIMEDIA_USER_AGENT =
   'musik/1.0 (https://github.com/kartikey-vyas/spotify-tracker; monthly artist page views)';
 /** The first month the Pageviews API has. */
 export const PAGEVIEWS_START = '2015-07-01';
 /** Sequential calls at this gap ran without throttling; 8 in parallel did not. */
-export const WIKIMEDIA_DELAY_MS = 750;
+const WIKIMEDIA_DELAY_MS = 750;
 
 const WIKIDATA_SPARQL = 'https://query.wikidata.org/sparql';
 const ENWIKI_API = 'https://en.wikipedia.org/w/api.php';
@@ -26,7 +27,7 @@ const MAX_RETRY_WAIT_MS = 30_000;
 
 // ---- Months. Every month is a 'YYYY-MM-01' string in UTC. ----
 
-export function monthOf(date: Date): string {
+function monthOf(date: Date): string {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-01`;
 }
 
@@ -53,7 +54,7 @@ export function pageviewTimestamp(month: string, edge: 'start' | 'end'): string 
   return `${day.replaceAll('-', '')}00`;
 }
 
-export type MonthViews = { month: string; views: number };
+type MonthViews = { month: string; views: number };
 
 /** Pageviews API items to months. The timestamp is 'YYYYMMDDHH'. */
 export function parsePageviewItems(body: unknown): MonthViews[] {
@@ -95,7 +96,7 @@ export function buildMonthlySeries(
 
 // ---- Matching. ----
 
-export type WikidataBinding = { spotifyId: string; qid: string; title: string | null };
+type WikidataBinding = { spotifyId: string; qid: string; title: string | null };
 
 /**
  * One Wikidata item per Spotify ID: an item with an English article first,
@@ -120,7 +121,7 @@ export function pickWikidataMatches(bindings: WikidataBinding[]): Map<string, { 
  * accents, case or punctuation. "Drake (rapper)" and "Drake (musician)" both
  * give "drake".
  */
-export function subjectKey(title: string): string {
+function subjectKey(title: string): string {
   return title
     .replace(/\s*\([^)]*\)\s*$/, '')
     .normalize('NFKD')
@@ -155,21 +156,14 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Serial Wikimedia client: one call at a time, paced, retrying 429 and 5xx. */
 export class WikimediaClient {
-  private nextAt = 0;
+  private readonly pacer = new ProviderPacer(WIKIMEDIA_DELAY_MS);
   calls = 0;
   throttled = 0;
-
-  constructor(
-    private readonly userAgent = WIKIMEDIA_USER_AGENT,
-    private readonly delayMs = WIKIMEDIA_DELAY_MS
-  ) {}
 
   /** The parsed body, or null on 404. */
   async getJson(url: string, init: RequestInit = {}): Promise<unknown> {
     for (let attempt = 1; ; attempt += 1) {
-      const wait = this.nextAt - Date.now();
-      if (wait > 0) await sleep(wait);
-      this.nextAt = Date.now() + this.delayMs;
+      await this.pacer.wait();
       this.calls += 1;
 
       let response: Response;
@@ -177,8 +171,8 @@ export class WikimediaClient {
         response = await fetch(url, {
           ...init,
           headers: {
-            'User-Agent': this.userAgent,
-            'Api-User-Agent': this.userAgent,
+            'User-Agent': WIKIMEDIA_USER_AGENT,
+            'Api-User-Agent': WIKIMEDIA_USER_AGENT,
             Accept: 'application/json',
             ...(init.headers as Record<string, string> | undefined)
           }
@@ -266,7 +260,8 @@ export class WikimediaClient {
 
     const result = new Map<string, string[]>();
     for (const [title, list] of redirects) {
-      result.set(title, [...new Set(list.filter((redirect) => isSameSubjectTitle(redirect, title)))].sort());
+      // save_wikipedia_former_titles dedupes and sorts.
+      result.set(title, list.filter((redirect) => isSameSubjectTitle(redirect, title)));
     }
     return result;
   }
@@ -294,7 +289,11 @@ export type WikipediaBatchCounts = {
   wikimedia_calls: number;
   throttled: number;
   stopped_for_time: boolean;
+  /** wikipedia_attention_progress() as of the end of the batch. */
+  progress: WikipediaProgress;
 };
+
+export type WikipediaProgress = Record<string, number | string | null>;
 
 type Candidate = { id: number; title: string; former_titles: string[]; views_from: string | null; views_through: string | null };
 
@@ -320,7 +319,7 @@ async function ensureSiteMonths(supabase: SupabaseClient, client: WikimediaClien
   const stored = (data as Array<{ month: string }> | null)?.[0]?.month ?? null;
   if (stored !== null && stored >= target) return stored;
 
-  const months = await client.siteMonthlyViews(PAGEVIEWS_START, target);
+  const months = await client.siteMonthlyViews(stored ? addMonths(stored, 1) : PAGEVIEWS_START, target);
   if (months.length > 0) await rpc(supabase, 'save_wikipedia_site_months', { p_rows: months });
   const newest = months.map((month) => month.month).sort().pop() ?? null;
   return newest && (!stored || newest > stored) ? newest : stored;
@@ -333,7 +332,7 @@ export async function runWikipediaAttentionBatch(
 ): Promise<WikipediaBatchCounts> {
   const now = options.now ?? new Date();
   const timeLeft = () => options.deadline - Date.now();
-  const counts: WikipediaBatchCounts = {
+  const counts: Omit<WikipediaBatchCounts, 'progress'> = {
     site_through: null,
     artists_linked: 0,
     articles_checked_for_moves: 0,
@@ -343,11 +342,13 @@ export async function runWikipediaAttentionBatch(
     throttled: 0,
     stopped_for_time: false
   };
-  const finish = () => {
-    counts.wikimedia_calls = client.calls;
-    counts.throttled = client.throttled;
-    return counts;
-  };
+  const finish = async (stoppedForTime = false, progress?: WikipediaProgress): Promise<WikipediaBatchCounts> => ({
+    ...counts,
+    wikimedia_calls: client.calls,
+    throttled: client.throttled,
+    stopped_for_time: stoppedForTime,
+    progress: progress ?? (await rpc<WikipediaProgress>(supabase, 'wikipedia_attention_progress'))
+  });
 
   const through = await ensureSiteMonths(supabase, client, now);
   counts.site_through = through;
@@ -358,7 +359,7 @@ export async function runWikipediaAttentionBatch(
     p_limit: options.linkLimit ?? 400
   });
   for (let i = 0; i < toLink.length; i += SPARQL_BATCH) {
-    if (timeLeft() < 20_000) return { ...finish(), stopped_for_time: true };
+    if (timeLeft() < 20_000) return finish(true);
     const chunk = toLink.slice(i, i + SPARQL_BATCH);
     const matches = pickWikidataMatches(await client.wikidataBySpotifyIds(chunk.map((row) => row.spotify_artist_id)));
     const links = chunk.map((row) => {
@@ -373,7 +374,7 @@ export async function runWikipediaAttentionBatch(
     p_limit: options.redirectLimit ?? 200
   });
   for (let i = 0; i < toCheck.length; i += MEDIAWIKI_BATCH) {
-    if (timeLeft() < 20_000) return { ...finish(), stopped_for_time: true };
+    if (timeLeft() < 20_000) return finish(true);
     const chunk = toCheck.slice(i, i + MEDIAWIKI_BATCH);
     const former = await client.formerTitles(chunk.map((row) => row.title));
     const updates = chunk.map((row) => ({ id: row.id, former_titles: former.get(row.title) ?? [] }));
@@ -387,7 +388,7 @@ export async function runWikipediaAttentionBatch(
   });
   for (const article of toFetch) {
     const titles = [article.title, ...article.former_titles];
-    if (timeLeft() < titles.length * 3_000 + 5_000) return { ...finish(), stopped_for_time: true };
+    if (timeLeft() < titles.length * 3_000 + 5_000) return finish(true);
     const append = article.views_from !== null && article.views_through !== null;
     const from = append ? addMonths(article.views_through!, 1) : PAGEVIEWS_START;
     const perTitle: MonthViews[][] = [];
@@ -395,7 +396,7 @@ export async function runWikipediaAttentionBatch(
     const series = buildMonthlySeries(perTitle, from, through, !append);
     await rpc(supabase, 'save_wikipedia_pageviews', {
       p_article_id: article.id,
-      p_from: series.from ?? from,
+      p_from: series.from,
       p_views: series.views,
       p_through: through,
       p_append: append
@@ -405,13 +406,15 @@ export async function runWikipediaAttentionBatch(
 
   // 4. Recompute the multipliers once nothing is left to fetch and some are
   //    out of date. The insights cache picks them up on its daily run.
-  const progress = await rpc<Record<string, number | string | null>>(supabase, 'wikipedia_attention_progress');
+  const progress = await rpc<WikipediaProgress>(supabase, 'wikipedia_attention_progress');
   if (
     progress.articles_to_check_redirects === 0 &&
     progress.articles_to_fetch === 0 &&
     Number(progress.articles_with_stale_multipliers ?? 0) > 0
   ) {
     counts.multipliers_refreshed = await rpc<number>(supabase, 'refresh_wikipedia_attention');
+    // The refresh brings every article up to date.
+    return finish(false, { ...progress, articles_with_stale_multipliers: 0 });
   }
-  return finish();
+  return finish(false, progress);
 }

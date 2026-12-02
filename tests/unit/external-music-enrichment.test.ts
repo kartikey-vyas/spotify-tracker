@@ -25,10 +25,8 @@ import {
   persistExternalMusicWrites,
   type ExternalMusicWorkItem
 } from '../../supabase/functions/_shared/external-music-persistence.ts';
-import {
-  ProviderPacer,
-  processExternalMusicItem
-} from '../../supabase/functions/_shared/external-music-worker.ts';
+import { processExternalMusicItem } from '../../supabase/functions/_shared/external-music-worker.ts';
+import { ProviderPacer } from '../../supabase/functions/_shared/pacing.ts';
 
 function lastFmFailure(code: number | null, httpStatus: number | null): LastFmCapture {
   return {

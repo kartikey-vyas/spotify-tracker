@@ -4,19 +4,18 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import type { LastFmCapture } from './lastfm.ts';
 import type { ScoredMusicBrainzRecording } from './musicbrainz.ts';
-import { normalizeLastFmTag } from './external-music-enrichment.ts';
+import { normalizeLastFmTag, type ExternalEntityType } from './external-music-enrichment.ts';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_SIMILAR_TRACKS = 20;
 
 type JsonObject = Record<string, unknown>;
-type EntityType = 'track' | 'artist' | 'album';
 
 export type ExternalMusicWorkItem = {
   queue_id: number;
   worker_token: string;
   attempt_count: number;
-  entity_type: EntityType;
+  entity_type: ExternalEntityType;
   entity_id: number;
   entity_name: string;
   last_result: unknown;
@@ -69,11 +68,11 @@ function validTimestamp(value: string): string {
   return Number.isNaN(Date.parse(value)) ? new Date().toISOString() : new Date(value).toISOString();
 }
 
-function entityColumn(kind: EntityType): 'track_id' | 'artist_id' | 'album_id' {
+function entityColumn(kind: ExternalEntityType): 'track_id' | 'artist_id' | 'album_id' {
   return `${kind}_id` as 'track_id' | 'artist_id' | 'album_id';
 }
 
-function entityColumns(kind: EntityType, id: number): Record<string, number | null> {
+function entityColumns(kind: ExternalEntityType, id: number): Record<string, number | null> {
   return {
     track_id: kind === 'track' ? id : null,
     artist_id: kind === 'artist' ? id : null,
@@ -81,11 +80,11 @@ function entityColumns(kind: EntityType, id: number): Record<string, number | nu
   };
 }
 
-function payloadFor(kind: EntityType, capture: LastFmCapture): JsonObject | null {
+function payloadFor(kind: ExternalEntityType, capture: LastFmCapture): JsonObject | null {
   return objectAt(capture.data, kind);
 }
 
-function captureKey(kind: EntityType, suffix: 'info' | 'tags' | 'similar'): string {
+function captureKey(kind: ExternalEntityType, suffix: 'info' | 'tags' | 'similar'): string {
   return `${kind}.${suffix}`;
 }
 

@@ -11,6 +11,7 @@
     type YearBar
   } from '$lib/insights';
   import { formatPlays } from '$lib/metrics';
+  import { formatMonthLabel } from '$lib/monthlyTimeline';
   import { tooltip as tipAction } from '$lib/actions/tooltip';
 
   export let insights: InsightsPayload;
@@ -38,12 +39,7 @@
   $: lastYear = years.length > 0 ? years[years.length - 1].year : null;
   $: showYearLabel = (year: number): boolean =>
     years.length <= 8 || year % 5 === 0 || year === lastYear;
-  $: viewsThrough = insights.wikipedia_views_through
-    ? new Date(`${insights.wikipedia_views_through}T00:00:00`).toLocaleDateString('en-GB', {
-        month: 'short',
-        year: 'numeric'
-      })
-    : null;
+  $: viewsThrough = insights.wikipedia_views_through ? formatMonthLabel(insights.wikipedia_views_through) : null;
   $: observedOn = insights.stats_observed_through
     ? new Date(`${insights.stats_observed_through}T00:00:00`).toLocaleDateString('en-GB', {
         day: 'numeric',
@@ -111,7 +107,7 @@
                 By year of play, {showPlayed ? 'adjusted for when you played' : "with today's counts"}
               </h3>
               {#if hasAdjusted}
-                <div class="mode-toggle" role="group" aria-label="Listener counts in the year chart">
+                <div class="segmented-toggle compact" role="group" aria-label="Listener counts in the year chart">
                   <button
                     type="button"
                     class:active={yearMode === 'played'}
@@ -253,39 +249,6 @@
 
   .block-head h3 {
     margin: 0;
-  }
-
-  /* Same look as the homepage's 7/30-day toggle, one size down. */
-  .mode-toggle {
-    display: inline-flex;
-    border: 1px solid var(--line);
-  }
-
-  .mode-toggle button {
-    min-height: 0;
-    padding: 0 var(--space-3);
-    border: 0;
-    border-left: 1px solid var(--line);
-    background: transparent;
-    color: var(--muted);
-    font-size: var(--text-2xs);
-    line-height: var(--leading-sm);
-    letter-spacing: var(--tracking-wide);
-    text-transform: uppercase;
-  }
-
-  .mode-toggle button:first-child {
-    border-left: 0;
-  }
-
-  .mode-toggle button:hover:not(.active) {
-    background: var(--surface-2);
-    color: var(--text);
-  }
-
-  .mode-toggle button.active {
-    background: var(--accent);
-    color: var(--accent-ink);
   }
 
   .note {

@@ -8,11 +8,11 @@ import { previousResult } from '../supabase/functions/_shared/external-music-enr
 import type { ExternalMusicWorkItem } from '../supabase/functions/_shared/external-music-persistence.ts';
 import {
   DEFAULT_MUSICBRAINZ_USER_AGENT,
-  ProviderPacer,
   processExternalMusicItem,
   type ExternalMusicItemOutcome,
   type ExternalMusicProviderCircuit
 } from '../supabase/functions/_shared/external-music-worker.ts';
+import { ProviderPacer } from '../supabase/functions/_shared/pacing.ts';
 
 const DEFAULT_DURATION_HOURS = 12;
 const DEFAULT_BATCH_SIZE = 20;

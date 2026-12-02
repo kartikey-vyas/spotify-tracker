@@ -17,15 +17,11 @@ const BATCH_SECONDS = 600;
 
 export async function main(argv = process.argv.slice(2)): Promise<void> {
   const supabase = createServiceClient();
-  const printProgress = async () => {
+
+  if (argv.includes('--status')) {
     const { data, error } = await supabase.rpc('wikipedia_attention_progress');
     throwIfSupabaseError(error, 'Loading Wikipedia progress failed');
     console.log(JSON.stringify({ progress: data }));
-    return data as Record<string, number | string | null>;
-  };
-
-  if (argv.includes('--status')) {
-    await printProgress();
     return;
   }
 
@@ -38,7 +34,7 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
       pageviewLimit: 1000
     });
     console.log(JSON.stringify({ batch, ...counts }));
-    const progress = await printProgress();
+    const { progress } = counts;
     const pending =
       Number(progress.artists_to_link) +
       Number(progress.articles_to_check_redirects) +

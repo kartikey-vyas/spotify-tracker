@@ -488,7 +488,7 @@
     <PixelRoom station="overview-listening-deck" shelf="right" />
 
     <div class="window-bar room-follow">
-      <div class="window-toggle" role="group" aria-label="Time window for top music">
+      <div class="segmented-toggle" role="group" aria-label="Time window for top music">
         <button
           type="button"
           class:active={listWindow === '7d'}
@@ -673,37 +673,6 @@
 
   .room-follow {
     margin-top: var(--space-6);
-  }
-
-  .window-toggle {
-    display: inline-flex;
-    border: 1px solid var(--line);
-  }
-
-  .window-toggle button {
-    min-height: 0;
-    padding: var(--space-1) var(--space-4);
-    border: 0;
-    border-left: 1px solid var(--line);
-    background: transparent;
-    color: var(--muted);
-    font-size: var(--text-sm);
-    line-height: var(--leading-sm);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .window-toggle button:first-child {
-    border-left: 0;
-  }
-
-  .window-toggle button:hover:not(.active) {
-    background: var(--surface-2);
-    color: var(--text);
-  }
-
-  .window-toggle button.active {
-    background: var(--accent);
-    color: var(--accent-ink);
   }
 
   /* Calendar (wide) + clock (compact) share a row, wrapping on narrow screens. */

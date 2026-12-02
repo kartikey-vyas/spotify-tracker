@@ -87,7 +87,7 @@ export function classifyLastFmCapture(capture: LastFmCapture): ProviderDecision 
  * track endpoints.
  */
 export function shouldUseLastFmMbid(
-  entityType: 'track' | 'artist' | 'album',
+  entityType: ExternalEntityType,
   endpointSuffix: 'info' | 'tags' | 'similar',
   selectedMbid: string | null | undefined
 ): boolean {

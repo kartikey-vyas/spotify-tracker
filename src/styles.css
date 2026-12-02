@@ -568,6 +568,47 @@ input[type='range'] {
   min-width: 100%;
 }
 
+/* A row of mutually exclusive buttons, such as the homepage's 7/30-day
+   window. The selected one is a filled accent block. `compact` is one size
+   down, for a toggle that sits beside a panel heading. */
+.segmented-toggle {
+  display: inline-flex;
+  border: 1px solid var(--line);
+}
+
+.segmented-toggle button {
+  min-height: 0;
+  padding: var(--space-1) var(--space-4);
+  border: 0;
+  border-left: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.segmented-toggle.compact button {
+  padding: 0 var(--space-3);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+
+.segmented-toggle button:first-child {
+  border-left: 0;
+}
+
+.segmented-toggle button:hover:not(.active) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.segmented-toggle button.active {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
 main {
   padding: 0 clamp(var(--space-4), 3vw, var(--space-8)) var(--space-8);
 }

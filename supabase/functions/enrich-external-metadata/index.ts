@@ -13,12 +13,11 @@ import {
   DEFAULT_MUSICBRAINZ_USER_AGENT,
   LASTFM_DELAY_MS,
   MUSICBRAINZ_DELAY_MS,
-  ProviderPacer,
-  clampInteger,
   processExternalMusicItem,
   type ExternalMusicItemOutcome,
   type ExternalMusicProviderCircuit
 } from '../_shared/external-music-worker.ts';
+import { ProviderPacer, clampInteger } from '../_shared/pacing.ts';
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: { 'Access-Control-Allow-Origin': '*' } });

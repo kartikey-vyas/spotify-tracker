@@ -5,6 +5,7 @@
 
 import { adminClient, assertServiceRequest } from '../_shared/supabase.ts';
 import { errorJson, json } from '../_shared/http.ts';
+import { clampInteger } from '../_shared/pacing.ts';
 import { WikimediaClient, runWikipediaAttentionBatch } from '../_shared/wikipedia-attention.ts';
 
 const DEFAULT_BUDGET_SECONDS = 100;
@@ -15,15 +16,12 @@ Deno.serve(async (req: Request) => {
   try {
     assertServiceRequest(req);
     const body = (await req.json().catch(() => ({}))) as { budget_seconds?: unknown };
-    const requested = Number(body.budget_seconds);
-    const budgetSeconds = Number.isFinite(requested) ? Math.min(Math.max(requested, 30), 300) : DEFAULT_BUDGET_SECONDS;
-    const supabase = adminClient();
-    const counts = await runWikipediaAttentionBatch(supabase, new WikimediaClient(), {
+    const budgetSeconds = clampInteger(body.budget_seconds, DEFAULT_BUDGET_SECONDS, 30, 300);
+    const counts = await runWikipediaAttentionBatch(adminClient(), new WikimediaClient(), {
       deadline: Date.now() + budgetSeconds * 1000
     });
-    const { data: progress } = await supabase.rpc('wikipedia_attention_progress');
-    console.log(JSON.stringify({ ...counts, progress }));
-    return json({ ...counts, progress });
+    console.log(JSON.stringify(counts));
+    return json(counts);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(message);

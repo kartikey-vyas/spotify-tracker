@@ -9,10 +9,8 @@ import {
   type ExternalEntityType
 } from '../../supabase/functions/_shared/external-music-enrichment.ts';
 import type { ExternalMusicWorkItem } from '../../supabase/functions/_shared/external-music-persistence.ts';
-import {
-  ProviderPacer,
-  processExternalMusicItem
-} from '../../supabase/functions/_shared/external-music-worker.ts';
+import { processExternalMusicItem } from '../../supabase/functions/_shared/external-music-worker.ts';
+import { ProviderPacer } from '../../supabase/functions/_shared/pacing.ts';
 
 const migration = readFileSync(
   resolve('supabase/migrations/20261109100000_monthly_lastfm_stats_snapshot.sql'),

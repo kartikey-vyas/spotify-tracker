@@ -32,6 +32,7 @@ import {
   type ExternalMusicWorkItem,
   type ProviderWrites
 } from './external-music-persistence.ts';
+import type { ProviderPacer } from './pacing.ts';
 
 export const DEFAULT_EXTERNAL_BATCH_SIZE = 10;
 export const DEFAULT_EXTERNAL_LEASE_SECONDS = 240;
@@ -53,24 +54,6 @@ export type ExternalMusicProviderCircuit = {
   musicbrainz: ProviderDecision | null;
   lastfm: ProviderDecision | null;
 };
-
-export class ProviderPacer {
-  private lastAt = 0;
-
-  constructor(private readonly intervalMs: number) {}
-
-  async wait(): Promise<void> {
-    const remaining = this.lastAt + this.intervalMs - Date.now();
-    if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
-    this.lastAt = Date.now();
-  }
-}
-
-export function clampInteger(value: unknown, fallback: number, minimum: number, maximum: number): number {
-  return typeof value === 'number' && Number.isFinite(value)
-    ? Math.max(minimum, Math.min(Math.trunc(value), maximum))
-    : fallback;
-}
 
 function primaryArtist(item: ExternalMusicWorkItem): { id: number; name: string } | null {
   return item.context_artists.find((artist) => artist.artist_order === 0) ?? item.context_artists[0] ?? null;
